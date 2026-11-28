@@ -2,12 +2,24 @@
 
 Console centralisée pour **ChatGPT / OpenAI**, **Claude / Anthropic**, **Cloudflare**, **Meshy** et **GitHub**, destinée à l'écosystème WarLike.
 
+## Écosystème en direct (onglet par défaut)
+
+Tableau de bord réel, sans jeton ni serveur :
+
+- **Dépôts WarLike** lus depuis l’API publique GitHub (`/users/Motherlode94/repos`) : description, catégorie, taille, dernière mise à jour, issues et PR ouvertes. Cache local de 10 minutes.
+- **Disponibilité des sites** `warlike-*.pages.dev` : requête `no-cors` avec délai de 8 s et temps de réponse. Un site « injoignable » peut aussi être un dépôt jamais publié, ou un réseau qui bloque l’accès.
+- **CI** : dernière exécution GitHub Actions sur la branche principale, à la demande (un dépôt ou toute la liste filtrée), avec affichage des requêtes restantes (limite publique de 60 / heure).
+- **Les plus en retard** : classement indicatif selon la taille du code et l’ancienneté de la dernière mise à jour.
+- Recherche, filtre par catégorie (Création, Contenu, Plateforme, Bureau, Natif), tri par activité, retard, taille ou nom.
+
+La logique (`ecosystem.mjs`) est testée avec `node --test tests/*.test.mjs`.
+
 ## Ce qui est livré
 
 - Interface initiale accessible, responsive, thèmes sombre/clair, navigation et filtrage de services dans `index.html`.
 - Pages Connecteurs, Automatisations, Projets, Sécurité.
 - Architecture cible et deux workflows documentés.
-- Tous les connecteurs affichent explicitement **Non vérifié**. **Aucun des cinq fournisseurs n'est encore connecté depuis cette application.**
+- Tous les connecteurs IA / Cloudflare / Meshy affichent explicitement **Non vérifié**. **Aucun de ces fournisseurs n'est encore connecté depuis cette application** ; seul l’onglet Écosystème lit des données publiques GitHub.
 
 ## Architecture cible
 
