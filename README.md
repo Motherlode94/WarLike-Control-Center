@@ -12,6 +12,14 @@ Tableau de bord réel, sans jeton ni serveur :
 - **Les plus en retard** : classement indicatif selon la taille du code et l’ancienneté de la dernière mise à jour.
 - Recherche, filtre par catégorie (Création, Contenu, Plateforme, Bureau, Natif), tri par activité, retard, taille ou nom.
 
+- **PR ouvertes à traiter** : toutes les PR ouvertes des dépôts WarLike publics, lues en une seule requête de recherche GitHub (cache de 10 minutes), les plus anciennes d’abord, avec un badge par dépôt.
+- **Épingles** : étoile sur une carte pour garder un dépôt en tête de liste (mémorisé dans le navigateur).
+- **Filtre par état** : épinglés, avec PR ouverte, site injoignable, CI en échec, en sommeil, vides. Les états « site » et « CI » ne retiennent que les dépôts déjà testés.
+- **Historique de disponibilité** : les 10 derniers tests de chaque site, gardés dans le navigateur (« joignable 8/10 tests »).
+- **Synthèse par catégorie** et langage principal de chaque dépôt.
+- **Exports** de la liste affichée : CSV, et rapport Markdown copié dans le presse-papiers.
+- **Actualisation automatique** facultative toutes les 10 minutes, seulement quand l’onglet est visible (elle consomme des requêtes de la limite publique).
+
 La logique (`ecosystem.mjs`) est testée avec `node --test tests/*.test.mjs`.
 
 ## Ce qui est livré

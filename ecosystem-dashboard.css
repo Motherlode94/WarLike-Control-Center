@@ -9,3 +9,9 @@
 .eco-mini{padding:3px 10px;font-size:12px}
 code{font-size:.9em}
 @media(prefers-color-scheme:light){.eco-badge.ok{color:#11804d}.eco-badge.bad{color:#b3261e}.eco-badge.pending{color:#8a5a00}.f-actif{color:#11804d}.f-récent{color:#086b60}.f-calme{color:#8a5a00}}
+
+.eco-auto{display:inline-flex;align-items:center;gap:6px;font-size:14px}.eco-auto input{width:auto}
+.eco-pin{margin-left:auto;padding:2px 8px;font-size:16px;line-height:1;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}.eco-pin[aria-pressed=true]{color:#f2c46b}.eco-pin:hover{border-color:var(--line)}
+.eco-card.pinned{border-color:#f2c46b}
+.eco-behind summary{cursor:pointer;font-weight:700}.eco-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.eco-table th,.eco-table td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+#eco-pulls li{overflow-wrap:anywhere}
