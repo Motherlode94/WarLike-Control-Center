@@ -71,3 +71,11 @@ Ces flux sont **des spécifications**, pas des automatisations déjà opération
 Ouvrir `index.html` dans un navigateur pour la démonstration locale, ou déployer les fichiers statiques vers Cloudflare Pages / Workers Static Assets. Ne pas placer de jetons dans le front-end, les fichiers Git ou le stockage du navigateur.
 
 Projet lié : [WarLike Server](https://github.com/Motherlode94/WarLike-Server) et [WarLike MCP](https://github.com/Motherlode94/WarLike-MCP).
+
+## Version et politique de sécurité
+
+Version 0.1.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub et tester les sites en HTTPS. `npm test` lance aussi `tests/policy.test.mjs`.
+
+## Veille des PR (workflow quotidien)
+
+`scripts/github-pr-watch.mjs` liste les PR ouvertes des dépôts et les classe par urgence. Avec le secret `WARLIKE_GITHUB_READ_TOKEN`, il lit tous les dépôts du compte, privés compris. Sans ce secret, il lit la liste **publique** du compte : les dépôts privés ne sont alors pas couverts.

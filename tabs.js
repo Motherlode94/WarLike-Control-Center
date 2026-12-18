@@ -1,0 +1,3 @@
+// Tab switching of index.html, kept in a file so that the security policy can allow scripts by origin only.
+const buttons=[...document.querySelectorAll('[data-tab]')];buttons.forEach(button=>button.addEventListener('click',()=>{for(const b of buttons){const on=b===button;b.setAttribute('aria-selected',String(on));document.getElementById(b.dataset.tab).hidden=!on;}}));
+const filter=document.getElementById('filter');filter.addEventListener('input',()=>{let count=0;for(const card of document.querySelectorAll('#cards .card')){const show=card.dataset.name.includes(filter.value.toLocaleLowerCase('fr').trim());card.hidden=!show;if(show)count++;}document.getElementById('none').hidden=count!==0;});
