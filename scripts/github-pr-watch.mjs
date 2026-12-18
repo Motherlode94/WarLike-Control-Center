@@ -9,6 +9,15 @@ const days = Number(process.env.WARLIKE_PR_STALE_DAYS || 7);
 const now = new Date();
 const MAX_REPOS = 500;
 
+// Which list of repositories to read. The token GitHub Actions provides cannot list "my repositories"
+// (/user/repos answers 403 "Resource not accessible by integration"): without a personal read token,
+// the public list of the owner is read instead. Private repositories are then not covered.
+export function repositoriesPath(ownerName, hasPersonalToken) {
+  return hasPersonalToken
+    ? '/user/repos?affiliation=owner&sort=full_name'
+    : '/users/' + encodeURIComponent(ownerName) + '/repos?type=owner&sort=full_name';
+}
+
 export function assess(pr, checks, staleDays = 7, clock = new Date()) {
   const ageDays = Math.floor((clock.getTime() - new Date(pr.updated_at).getTime()) / 86400000);
   const failed = checks.some(c => ['failure', 'timed_out', 'cancelled', 'action_required'].includes(c.conclusion));
@@ -84,7 +93,7 @@ async function writeIssue(body) {
 }
 
 async function main() {
-  const repos = (await pages('/user/repos?affiliation=owner&sort=full_name', 10))
+  const repos = (await pages(repositoriesPath(owner, Boolean(process.env.WARLIKE_GITHUB_READ_TOKEN)), 10))
     .filter(r => r.owner?.login?.toLowerCase() === owner.toLowerCase() && !r.archived)
     .slice(0, MAX_REPOS);
   const results = [];

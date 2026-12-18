@@ -1,0 +1,7 @@
+# Control Center : le code vient de ce site. La page lit l'API publique de GitHub et teste la disponibilité des sites WarLike,
+# d'où connect-src https: (la liste des sites vient de GitHub et n'est pas connue d'avance).
+# 'unsafe-inline' ne concerne que les styles.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
