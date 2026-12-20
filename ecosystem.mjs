@@ -1,11 +1,12 @@
 // WarLike Control Center — logique du tableau de bord de l'écosystème (sans navigateur, testée).
 // Données publiques uniquement : API GitHub sans jeton et disponibilité des sites. Aucun secret.
+// CC.03 : un indicateur non vérifié n'est jamais compté comme une réussite, et les adresses
+// des sites viennent du registre des déploiements déclarés, jamais du nom des dépôts.
+import { DECLARED_DEPLOYMENTS, deploymentsByRepo } from './deployments.mjs';
 
 export const OWNER = 'Motherlode94';
 export const API = 'https://api.github.com';
 
-// Dépôts qui ne sont pas des sites web (applications natives, contenu ou dépôt vide).
-const NATIVE = new Set(['warlike-osa', 'warlike-osw', 'warlike-android-hub']);
 const CATEGORIES = [
   ['Création', ['engine', 'studio', 'modeliser', 'rig-studio', 'monteur', 'virtual-idols', 'themes', 'asset-stores', 'library']],
   ['Contenu', ['ebook', 'bible-', 'academy', 'radio', 'records', 'music-industry-center', 'heliana']],
@@ -17,7 +18,12 @@ const CATEGORIES = [
 export const slug = repo => String(repo).toLowerCase();
 export const shortName = repo => String(repo).replace(/^warlike-?/i, '').replace(/-$/, '') || repo;
 export function category(repo) { const s = slug(repo).replace(/^warlike-?/, ''); return CATEGORIES.find(([, l]) => l.includes(s))?.[0] ?? 'Autre'; }
-export function siteUrl(repo) { const s = slug(repo); return NATIVE.has(s) || !s.startsWith('warlike') ? null : 'https://' + s.replace(/-+$/, '') + '.pages.dev/'; }
+let byRepo = deploymentsByRepo(DECLARED_DEPLOYMENTS);
+/** Replaces the declared registry (e.g. with WarLike Server's live registry). */
+export function setDeployments(list) { byRepo = deploymentsByRepo(Array.isArray(list) ? list : DECLARED_DEPLOYMENTS); }
+/** Declared deployments of a repository (possibly several), or none. */
+export function deploymentsFor(repo) { return byRepo.get(slug(repo)) || []; }
+export function siteUrl(repo) { return deploymentsFor(repo)[0]?.url ?? null; }
 
 export function daysSince(iso, now = Date.now()) { const t = Date.parse(iso); return Number.isFinite(t) ? Math.floor((now - t) / 86400000) : null; }
 export function freshness(days) { return days === null ? 'inconnu' : days <= 1 ? 'actif' : days <= 7 ? 'récent' : days <= 30 ? 'calme' : 'en sommeil'; }
@@ -25,7 +31,7 @@ export function freshness(days) { return days === null ? 'inconnu' : days <= 1 ?
 // Ne garde que les dépôts WarLike, avec les champs utiles au tableau de bord.
 export function normalizeRepos(list, now = Date.now()) {
   if (!Array.isArray(list)) throw Error('Réponse GitHub inattendue');
-  return list.filter(r => r && /^warlike/i.test(r.name) && !r.fork).map(r => {
+  return list.filter(r => r && /^war/i.test(r.name) && !r.fork).map(r => {
     const days = daysSince(r.pushed_at, now);
     return { name: r.name, description: r.description || '', size: r.size || 0, pushedAt: r.pushed_at, days, freshness: freshness(days),
       openIssues: r.open_issues_count || 0, empty: (r.size || 0) === 0, archived: !!r.archived, defaultBranch: r.default_branch || 'main',
@@ -42,7 +48,8 @@ export function lagScore(r) {
 }
 
 export function ciStatus(run) {
-  if (!run) return { label: 'Aucune CI', tone: 'none' };
+  // null = vérifié : aucune exécution sur la branche principale. Non vérifié = absent de la table (ciText).
+  if (!run) return { label: 'Aucune exécution', tone: 'none' };
   if (run.status !== 'completed') return { label: 'En cours', tone: 'pending' };
   return { success: { label: 'Réussie', tone: 'ok' }, failure: { label: 'Échec', tone: 'bad' }, cancelled: { label: 'Annulée', tone: 'none' }, skipped: { label: 'Ignorée', tone: 'none' }, timed_out: { label: 'Délai dépassé', tone: 'bad' } }[run.conclusion] ?? { label: run.conclusion || 'Inconnue', tone: 'none' };
 }
@@ -54,25 +61,42 @@ export function rateLimit(headers) {
 }
 
 export function summarize(repos, sites = {}, ci = {}) {
-  const checked = repos.filter(r => r.site && sites[r.name]);
+  const declared = repos.filter(r => r.site), checked = declared.filter(r => sites[r.name]);
+  const ciChecked = repos.filter(r => r.name in ci), tones = ciChecked.map(r => ciStatus(ci[r.name]).tone);
   return {
     repos: repos.length,
     active: repos.filter(r => r.days !== null && r.days <= 7).length,
-    sitesUp: checked.filter(r => sites[r.name].up).length, sitesChecked: checked.length,
-    ciFailing: Object.values(ci).filter(c => c && ciStatus(c).tone === 'bad').length,
+    // Réseau uniquement : une réponse (opaque) du navigateur ne prouve ni le code HTTP ni la santé de l'application.
+    sitesDeclared: declared.length, sitesChecked: checked.length, sitesNotChecked: declared.length - checked.length,
+    sitesUp: checked.filter(r => sites[r.name].up).length, sitesDown: checked.filter(r => !sites[r.name].up).length,
+    noDeployment: repos.length - declared.length,
+    ciChecked: ciChecked.length, ciNotChecked: repos.length - ciChecked.length,
+    ciFailing: tones.filter(t => t === 'bad').length, ciPassing: tones.filter(t => t === 'ok').length, ciRunning: tones.filter(t => t === 'pending').length,
     empty: repos.filter(r => r.empty).length,
     mostBehind: [...repos].sort((a, b) => lagScore(b) - lagScore(a) || a.name.localeCompare(b.name)).slice(0, 5),
   };
 }
+/** Texte d'un indicateur CI qui ne confond jamais « aucun échec » et « non vérifié ». */
+export function ciSummaryText(s) {
+  if (!s.ciChecked) return 'CI non vérifiées (' + s.ciNotChecked + ')';
+  return s.ciFailing + ' CI en échec · ' + s.ciPassing + ' réussie(s) · ' + s.ciNotChecked + ' non vérifiée(s)';
+}
+export function sitesSummaryText(s) {
+  if (!s.sitesChecked) return s.sitesDeclared + ' déploiement(s) déclaré(s), non testés';
+  return s.sitesUp + '/' + s.sitesChecked + ' réponses réseau · ' + s.sitesNotChecked + ' non testé(s) · ' + s.noDeployment + ' dépôt(s) sans déploiement déclaré';
+}
 
 // États proposés dans le filtre « État ». Un état qui dépend d'un test (site, CI, PR) ne retient que les dépôts déjà testés.
-export const STATES = { pinned: 'Épinglés', pulls: 'Avec PR ouverte', 'site-down': 'Site injoignable', 'ci-bad': 'CI en échec', sleeping: 'En sommeil', empty: 'Dépôts vides' };
+export const STATES = { pinned: 'Épinglés', pulls: 'Avec PR ouverte', 'site-down': 'Sans réponse réseau', 'site-unchecked': 'Site non testé', 'ci-bad': 'CI en échec', 'ci-unchecked': 'CI non vérifiée', 'no-deployment': 'Sans déploiement déclaré', sleeping: 'En sommeil', empty: 'Dépôts vides' };
 export function matchesState(r, state, { sites = {}, ci = {}, pulls = [], pins = [] } = {}) {
   if (!state) return true;
   if (state === 'pinned') return pins.includes(r.name);
   if (state === 'pulls') return pulls.some(p => p.repo === r.name);
   if (state === 'site-down') return !!r.site && !!sites[r.name] && !sites[r.name].up;
+  if (state === 'site-unchecked') return !!r.site && !sites[r.name];
   if (state === 'ci-bad') return !!ci[r.name] && ciStatus(ci[r.name]).tone === 'bad';
+  if (state === 'ci-unchecked') return !(r.name in ci);
+  if (state === 'no-deployment') return !r.site;
   if (state === 'sleeping') return r.freshness === 'en sommeil';
   if (state === 'empty') return r.empty;
   return true;
@@ -95,7 +119,7 @@ export function normalizePulls(response, now = Date.now()) {
   return response.items.filter(i => i && i.pull_request && typeof i.repository_url === 'string').map(i => {
     const repo = i.repository_url.split('/').pop();
     return { repo, number: i.number, title: String(i.title || ''), url: i.html_url, createdAt: i.created_at, days: daysSince(i.created_at, now), draft: !!i.draft };
-  }).filter(p => /^warlike/i.test(p.repo)).sort((a, b) => (b.days ?? -1) - (a.days ?? -1) || a.repo.localeCompare(b.repo) || a.number - b.number);
+  }).filter(p => /^war/i.test(p.repo)).sort((a, b) => (b.days ?? -1) - (a.days ?? -1) || a.repo.localeCompare(b.repo) || a.number - b.number);
 }
 export function pullsFor(pulls, name) { return pulls.filter(p => p.repo === name); }
 
@@ -117,7 +141,7 @@ export function byCategory(repos, sites = {}) {
 }
 
 // Exports de la liste affichée.
-const siteText = (r, sites) => !r.site ? 'app native' : !sites[r.name] ? 'non testé' : sites[r.name].up ? 'en ligne' : 'injoignable';
+const siteText = (r, sites) => !r.site ? 'aucun déploiement déclaré' : !sites[r.name] ? 'non testé' : sites[r.name].up ? 'réponse réseau' : 'aucune réponse réseau';
 const ciText = (r, ci) => r.name in ci ? ciStatus(ci[r.name]).label : 'non vérifiée';
 const cell = v => { const s = String(v ?? ''); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function toCsv(repos, { sites = {}, ci = {}, pulls = [] } = {}) {
@@ -128,7 +152,7 @@ export function toCsv(repos, { sites = {}, ci = {}, pulls = [] } = {}) {
 const ago = d => d === null ? '' : d === 0 ? 'aujourd’hui' : d === 1 ? 'hier' : 'il y a ' + d + ' j';
 export function toMarkdown(repos, { sites = {}, ci = {}, pulls = [] } = {}, now = new Date()) {
   const s = summarize(repos, sites, ci), shown = new Set(repos.map(r => r.name)), open = pulls.filter(p => shown.has(p.repo)), safe = t => String(t).replace(/[|\n\r]/g, ' ');
-  const lines = [`# Écosystème WarLike — ${now.toISOString().slice(0, 10)}`, '', `${s.repos} dépôts · ${s.active} actifs cette semaine · sites en ligne ${s.sitesChecked ? s.sitesUp + '/' + s.sitesChecked : 'non testés'} · ${s.ciFailing} CI en échec · ${open.length} PR ouverte(s)`, '',
+  const lines = [`# Écosystème WarLike — ${now.toISOString().slice(0, 10)}`, '', `${s.repos} dépôts publics · ${s.active} actifs cette semaine · ${sitesSummaryText(s)} · ${ciSummaryText(s)} · ${open.length} PR ouverte(s)`, '',
     '| Dépôt | Catégorie | Mise à jour | Site | CI | PR |', '| --- | --- | --- | --- | --- | --- |',
     ...repos.map(r => `| ${safe(shortName(r.name))} | ${r.category} | ${ago(r.days) || '—'} | ${siteText(r, sites)} | ${ciText(r, ci)} | ${pullsFor(pulls, r.name).length} |`)];
   if (open.length) lines.push('', '## PR ouvertes', ...open.map(p => `- ${safe(shortName(p.repo))} #${p.number} — ${safe(p.title)}${p.draft ? ' (brouillon)' : ''} · ${ago(p.days)}`));

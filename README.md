@@ -34,6 +34,14 @@ La logique (`ecosystem.mjs`) est testée avec `node --test tests/*.test.mjs`.
 
 Avec une session Server, l'onglet Connecteurs affiche l'état fourni par WarLike Server pour GitHub, Linear, Slack, Cloudflare, OpenAI, Anthropic et Meshy : non configuré, non vérifié, opérationnel (vérification réelle de moins d'une heure, avec sa date), dégradé, indisponible, révoqué. Sans session, ou pour tout état inconnu, la carte reste « Non vérifié ». Le bouton « Vérifier la connexion » n'apparaît que si Server accorde `connectors.verify`. Aucun secret ne transite par la page.
 
+## Fiabilité des indicateurs (CC.03)
+
+- **Non vérifié ≠ sans échec.** Les CI non lues sont comptées à part (« CI non vérifiées ») ; « 0 CI en échec » n'apparaît que si des CI ont réellement été lues, avec le nombre de réussites et de non vérifiées. `null` signifie « aucune exécution » (vérifié), une absence de lecture signifie « non vérifiée ».
+- **Adresses des sites :** registre des déploiements déclarés (`deployments.mjs`, copie du registre de WarLike Server construit depuis le catalogue du Hub). Aucune URL n'est déduite du nom d'un dépôt ; un dépôt sans déploiement déclaré l'indique. Avec une session Server, le registre en direct remplace la copie.
+- **Trois mesures distinctes :** le test du navigateur ne prouve qu'une *réponse réseau* (réponse opaque, ni code HTTP ni santé). Avec Server : code HTTP réel, santé API (si un point de santé est déclaré) et état Cloudflare (non vérifié avant CC.06), affichés séparément.
+- **Périmètres :** sans session, seuls les dépôts publics `War*` sont visibles (WarScripts, WarWebAssembly compris ; WarLike_DeskTop est privé). Avec Server et la portée `*`, le panneau Périmètres compare GitHub authentifié, Hub et Linear sans les supposer identiques, et suit WarLike_DeskTop, WarScripts et WarWebAssembly.
+- Le suivi des PR lit `/api/control/github/prs` (CC.03 Server) : conflits, CI rouges, contrôles non vérifiés et règles WL-PR-005 / WL-PR-006.
+
 ## Ce qui est livré
 
 - Interface initiale accessible, responsive, thèmes sombre/clair, navigation et filtrage de services dans `index.html`.
@@ -86,7 +94,7 @@ Projet lié : [WarLike Server](https://github.com/Motherlode94/WarLike-Server) e
 
 ## Version et politique de sécurité
 
-Version 0.3.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub, WarLike Server et tester les sites `*.pages.dev`. `npm test` lance aussi `tests/policy.test.mjs`.
+Version 0.4.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub, WarLike Server et tester les sites `*.pages.dev`. `npm test` lance aussi `tests/policy.test.mjs`.
 
 ## Veille des PR (workflow quotidien)
 
