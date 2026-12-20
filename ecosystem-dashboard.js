@@ -1,5 +1,7 @@
 // Onglet « Écosystème en direct » : dépôts WarLike (API GitHub publique), disponibilité des sites et CI.
-import { OWNER, API, normalizeRepos, lagScore, ciStatus, rateLimit, summarize, filterRepos, shortName, cacheGet, cacheSet, STATES, togglePin, PULLS_QUERY, normalizePulls, pullsFor, recordSiteCheck, uptime, byCategory, toCsv, toMarkdown } from './ecosystem.mjs';
+import { OWNER, API, normalizeRepos, lagScore, ciStatus, rateLimit, summarize, filterRepos, shortName, cacheGet, cacheSet, STATES, togglePin, PULLS_QUERY, normalizePulls, pullsFor, recordSiteCheck, uptime, byCategory, toCsv, toMarkdown, ciSummaryText, sitesSummaryText, setDeployments, siteUrl } from './ecosystem.mjs';
+import { client, onSession } from './control-session.js';
+import { describeScopes } from './scopes.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const k of kids) if (k != null) n.append(k); return n; };
@@ -30,7 +32,7 @@ async function loadRepos(force = false) {
     state.repos = normalizeRepos(list);
     state.ci = Object.fromEntries(state.repos.map(r => [r.name, cacheGet(store, 'ci:' + r.name)]).filter(([, v]) => v !== null));
     state.sites = cacheGet(store, 'sites') || {};
-    status(state.repos.length + ' dépôts WarLike · données publiques de GitHub' + (force ? '' : ' (cache de 10 min)') + '.');
+    status(state.repos.length + ' dépôts publics War* · API publique GitHub (dépôts privés non visibles sans session Server)' + (force ? '' : ' (cache de 10 min)') + '.');
   } catch (e) { status('Impossible de lire GitHub : ' + e.message); }
   render();
   if (state.repos.length) await loadPulls(force);
@@ -46,7 +48,8 @@ async function loadPulls(force = false) {
   render();
 }
 
-// Un site répond si la requête aboutit (réponse opaque en mode no-cors) ; une erreur réseau = injoignable.
+// Test réseau depuis le navigateur : une réponse opaque (no-cors) prouve seulement qu'une réponse a été reçue,
+// ni son code HTTP, ni la santé de l'application, ni l'état du déploiement (voir Server pour ces trois mesures).
 async function checkSite(url) {
   const t0 = performance.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
   try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return { up: true, ms: Math.round(performance.now() - t0), at: Date.now() }; }
@@ -57,7 +60,7 @@ async function checkSites() {
   $('eco-sites').disabled = true; let done = 0; status('Test des sites… 0/' + targets.length);
   await Promise.all(targets.map(async r => { state.sites[r.name] = await checkSite(r.site); state.history = recordSiteCheck(state.history, r.name, state.sites[r.name]); done++; status('Test des sites… ' + done + '/' + targets.length); renderCard(r); }));
   cacheSet(store, 'sites', state.sites, 5 * 60 * 1000); put('wlcc-history', state.history); $('eco-sites').disabled = false;
-  const s = summarize(state.repos, state.sites); status(s.sitesUp + ' sites répondent sur ' + s.sitesChecked + '. Un site « injoignable » peut aussi être un dépôt jamais publié.'); renderMetrics();
+  const s = summarize(state.repos, state.sites); status(sitesSummaryText(s) + '. Test réseau seulement : ni code HTTP ni santé applicative.'); renderMetrics();
 }
 
 // Dernière exécution de CI sur la branche principale (une requête par dépôt : à la demande).
@@ -69,7 +72,7 @@ async function checkCI(only) {
       const data = await gh(`/repos/${OWNER}/${r.name}/actions/runs?per_page=1&branch=${encodeURIComponent(r.defaultBranch)}`);
       const run = data.workflow_runs?.[0]; state.ci[r.name] = run ? { status: run.status, conclusion: run.conclusion, name: run.name, url: run.html_url, at: run.updated_at } : null;
       cacheSet(store, 'ci:' + r.name, state.ci[r.name], 10 * 60 * 1000); renderCard(r); }
-    const failing = summarize(state.repos, state.sites, state.ci).ciFailing; status('CI vérifiée sur ' + list.length + ' dépôt(s)' + (failing ? ' · ' + failing + ' en échec.' : ' · aucun échec.'));
+    status('CI lue sur ' + list.length + ' dépôt(s) · ' + ciSummaryText(summarize(state.repos, state.sites, state.ci)) + '.');
   } catch (e) { status('Vérification CI interrompue : ' + e.message); }
   $('eco-ci').disabled = false; renderMetrics();
 }
@@ -77,7 +80,7 @@ async function checkCI(only) {
 const current = () => ({ q: $('eco-search').value, cat: $('eco-cat').value, sort: $('eco-sort').value, state: $('eco-state').value });
 function renderMetrics() {
   const s = summarize(state.repos, state.sites, state.ci), m = (n, t) => el('span', {}, el('strong', { textContent: n }), ' ' + t);
-  $('eco-metrics').replaceChildren(m(s.repos, 'dépôts'), m(s.active, 'actifs cette semaine'), m(s.sitesChecked ? s.sitesUp + '/' + s.sitesChecked : '—', 'sites en ligne'), m(s.ciFailing, 'CI en échec'), m(s.empty, 'dépôts vides'), m(state.pullsKnown ? state.pulls.length : '—', 'PR ouvertes'));
+  $('eco-metrics').replaceChildren(m(s.repos, 'dépôts publics'), m(s.active, 'actifs cette semaine'), m(s.sitesChecked ? s.sitesUp + '/' + s.sitesChecked : '—', 'réponses réseau (' + s.sitesNotChecked + ' non testés)'), m(s.noDeployment, 'sans déploiement déclaré'), m(s.ciChecked ? s.ciFailing : '—', s.ciChecked ? 'CI en échec (' + s.ciNotChecked + ' non vérifiées)' : 'CI non vérifiées'), m(s.empty, 'dépôts vides'), m(state.pullsKnown ? state.pulls.length : '—', 'PR ouvertes'));
   renderPulls(); renderCategories();
   $('eco-behind').replaceChildren(...s.mostBehind.map(r => el('li', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer', textContent: shortName(r.name) }), ' · ' + (r.empty ? 'dépôt vide' : size(r.size) + ' · ' + when(r.days)) + ' · indice ' + lagScore(r))));
 }
@@ -95,8 +98,8 @@ function card(r) {
   const prs = pullsFor(state.pulls, r.name), pinned = state.pins.includes(r.name), up = uptime(state.history[r.name]);
   const badges = el('div', { className: 'eco-badges' },
     el('span', { className: 'eco-badge f-' + r.freshness.replace(' ', '-'), textContent: r.freshness }),
-    r.site ? el('span', { className: 'eco-badge ' + (site ? (site.up ? 'ok' : 'bad') : 'none'), textContent: site ? (site.up ? 'site en ligne · ' + site.ms + ' ms' : 'site injoignable') : 'site non testé' }) : el('span', { className: 'eco-badge none', textContent: 'app native' }),
-    ci ? el('a', { className: 'eco-badge ' + ci.tone, href: state.ci[r.name]?.url || r.url + '/actions', target: '_blank', rel: 'noopener noreferrer', textContent: 'CI ' + ci.label.toLowerCase() }) : null,
+    r.site ? el('span', { className: 'eco-badge ' + (site ? (site.up ? 'ok' : 'bad') : 'none'), title: 'Test réseau depuis le navigateur : ne prouve ni le code HTTP ni la santé de l’application.', textContent: site ? (site.up ? 'réponse réseau · ' + site.ms + ' ms' : 'aucune réponse réseau') : 'site non testé' }) : el('span', { className: 'eco-badge none', textContent: 'aucun déploiement déclaré' }),
+    ci ? el('a', { className: 'eco-badge ' + ci.tone, href: state.ci[r.name]?.url || r.url + '/actions', target: '_blank', rel: 'noopener noreferrer', textContent: 'CI ' + ci.label.toLowerCase() }) : el('span', { className: 'eco-badge none', textContent: 'CI non vérifiée' }),
     prs.length ? el('a', { className: 'eco-badge pending', href: r.url + '/pulls', target: '_blank', rel: 'noopener noreferrer', textContent: prs.length + ' PR ouverte' + (prs.length > 1 ? 's' : '') }) : null,
     r.language ? el('span', { className: 'eco-badge none', textContent: r.language }) : null);
   const links = el('div', { className: 'links' }, el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Dépôt' }),
@@ -126,3 +129,16 @@ $('eco-refresh').onclick = () => loadRepos(true);
 $('eco-sites').onclick = checkSites;
 $('eco-ci').onclick = () => checkCI();
 loadRepos().then(() => { if (!Object.keys(state.sites).length) checkSites(); });
+
+// CC.03 — avec une session Server : registre réel des déploiements et réconciliation des périmètres.
+async function loadServerScopes() {
+  const box = $('eco-scopes'); if (!box) return;
+  if (!client.connected) { setDeployments(null); state.repos = state.repos.map(r => ({ ...r, site: siteUrl(r.name) })); box.replaceChildren(el('p', { textContent: 'Périmètres GitHub / Hub / Linear : connexion WarLike Server requise. Sans session, seuls les dépôts publics sont visibles et le registre des déploiements est la copie embarquée.' })); render(); return; }
+  try {
+    const deps = await client.request('/deployments'); setDeployments(deps.deployments); state.repos = state.repos.map(r => ({ ...r, site: siteUrl(r.name) })); render();
+    let rec = null; try { rec = await client.request('/reconciliation'); } catch (e) { if (e.status !== 403) throw e; }
+    box.replaceChildren(...describeScopes(rec, deps.deployments).map(line => el('p', { textContent: line })));
+  } catch (e) { box.replaceChildren(el('p', { textContent: 'Périmètres non lus : ' + e.message })); }
+}
+onSession(loadServerScopes);
+loadServerScopes();

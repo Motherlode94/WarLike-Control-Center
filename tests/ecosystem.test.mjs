@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siteUrl, shortName, category, freshness, normalizeRepos, lagScore, ciStatus, rateLimit, summarize, filterRepos, cacheGet, cacheSet } from '../ecosystem.mjs';
+import { siteUrl, shortName, category, freshness, normalizeRepos, lagScore, ciStatus, rateLimit, summarize, filterRepos, cacheGet, cacheSet, ciSummaryText, sitesSummaryText } from '../ecosystem.mjs';
 
 const NOW = Date.parse('2026-11-28T12:00:00Z');
 const raw = [
@@ -12,16 +12,20 @@ const raw = [
 ];
 
 test('site URLs, names and categories', () => {
-  assert.equal(siteUrl('WarLike-Music-Industry-Center'), 'https://warlike-music-industry-center.pages.dev/');
-  assert.equal(siteUrl('WarLike-Bible-'), 'https://warlike-bible.pages.dev/');
+  // CC.03 : adresses issues du registre des déploiements déclarés, jamais du nom du dépôt.
+  assert.equal(siteUrl('WarLike-Music-Industry-Center'), null, 'no declared deployment, no invented URL');
+  assert.equal(siteUrl('WarLike-Bible-'), null);
   assert.equal(siteUrl('WarLike-OSW'), null); assert.equal(siteUrl('Warlike-Browser'), 'https://warlike-browser.pages.dev/');
+  assert.equal(siteUrl('WarLike-Asset-Stores'), 'https://warlike-asset-stores.pages.dev/');
+  assert.equal(siteUrl('WarScripts'), 'https://warscripts.pages.dev/'); assert.equal(siteUrl('WarLike_DeskTop'), null);
   assert.equal(shortName('WarLike-Rig-Studio'), 'Rig-Studio'); assert.equal(shortName('WarLike-Bible-'), 'Bible');
   assert.equal(category('WarLike-Studio'), 'Création'); assert.equal(category('WarLike-OSA'), 'Natif'); assert.equal(category('WarLike-Unknown'), 'Autre');
 });
 
-test('repo list keeps only WarLike repositories', () => {
+test('repo list keeps War* repositories (WarLike, WarScripts, WarWebAssembly…), not forks', () => {
   const r = normalizeRepos(raw, NOW);
   assert.deepEqual(r.map(x => x.name), ['WarLike-Studio', 'WarLike-Bible-', 'WarLike-OSW']);
+  assert.deepEqual(normalizeRepos([{ name: 'WarScripts' }, { name: 'WarWebAssembly' }, { name: 'Other' }], NOW).map(x => x.name), ['WarScripts', 'WarWebAssembly']);
   assert.equal(r[0].freshness, 'actif'); assert.equal(r[1].freshness, 'calme'); assert.ok(r[1].empty);
   assert.equal(freshness(null), 'inconnu'); assert.equal(freshness(60), 'en sommeil');
   assert.throws(() => normalizeRepos({ message: 'rate limit' }), /inattendue/);
@@ -39,7 +43,17 @@ test('CI status, rate limit and summary', () => {
   assert.equal(ciStatus({ status: 'completed', conclusion: 'failure' }).tone, 'bad'); assert.equal(ciStatus({ status: 'completed', conclusion: 'success' }).tone, 'ok');
   const rl = rateLimit({ 'x-ratelimit-remaining': '42', 'x-ratelimit-reset': '1800000000' }); assert.equal(rl.remaining, 42); assert.equal(rl.reset.getUTCFullYear(), 2027);
   const r = normalizeRepos(raw, NOW), s = summarize(r, { 'WarLike-Studio': { up: true }, 'WarLike-Bible-': { up: false } }, { 'WarLike-Studio': { status: 'completed', conclusion: 'failure' } });
-  assert.deepEqual([s.repos, s.active, s.sitesUp, s.sitesChecked, s.ciFailing, s.empty], [3, 2, 1, 2, 1, 1]);
+  assert.deepEqual([s.repos, s.active, s.sitesUp, s.sitesChecked, s.ciFailing, s.empty], [3, 2, 1, 1, 1, 1]);
+  assert.deepEqual([s.sitesDeclared, s.noDeployment, s.ciChecked, s.ciNotChecked, s.ciPassing], [1, 2, 1, 2, 0]);
+});
+
+test('absence of failure is never shown as success', () => {
+  const r = normalizeRepos(raw, NOW), none = summarize(r, {}, {});
+  assert.equal(none.ciFailing, 0); assert.equal(ciSummaryText(none), 'CI non vérifiées (3)'); assert.doesNotMatch(ciSummaryText(none), /0 CI en échec/);
+  assert.equal(sitesSummaryText(none), '1 déploiement(s) déclaré(s), non testés');
+  const some = summarize(r, {}, { 'WarLike-Studio': { status: 'completed', conclusion: 'success' } });
+  assert.equal(ciSummaryText(some), '0 CI en échec · 1 réussie(s) · 2 non vérifiée(s)');
+  assert.equal(ciStatus(null).label, 'Aucune exécution');
 });
 
 test('filtering, sorting and cache expiry', () => {
