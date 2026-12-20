@@ -39,7 +39,8 @@ test('state filter uses only what has been checked', () => {
   const names = state => filterRepos(repos, { state, sort: 'name' }, ctx).map(r => r.name);
   assert.deepEqual(names('pinned'), ['WarLike-OSW']); assert.deepEqual(names('pulls'), ['WarLike-Business']); assert.deepEqual(names('site-down'), ['WarLike-Business']);
   assert.deepEqual(names('ci-bad'), ['WarLike-Studio']); assert.deepEqual(names('sleeping'), ['WarLike-Bible-']); assert.deepEqual(names('empty'), ['WarLike-Bible-']); assert.equal(names('').length, 4);
-  assert.equal(matchesState(repos[1], 'site-down'), false); assert.equal(matchesState(repos[0], 'inconnu'), true); assert.equal(Object.keys(STATES).length, 6);
+  assert.equal(matchesState(repos[1], 'site-down'), false); assert.equal(matchesState(repos[0], 'inconnu'), true); assert.equal(Object.keys(STATES).length, 9);
+  assert.deepEqual(names('ci-unchecked'), ['WarLike-Bible-']); assert.deepEqual(names('no-deployment'), ['WarLike-OSW', 'WarLike-Bible-']); assert.deepEqual(names('site-unchecked'), []);
   assert.deepEqual(filterRepos(repos, { q: 'c#' }).map(r => r.name), ['WarLike-OSW']);
 });
 
@@ -60,9 +61,9 @@ test('category summary', () => {
 test('CSV and Markdown exports', () => {
   const csv = toCsv(filterRepos(repos, { sort: 'name' }), ctx), lines = csv.replace('﻿', '').split('\r\n');
   assert.equal(lines.length, 5); assert.equal(lines[0].split(';').length, 11);
-  assert.equal(lines[2], 'WarLike-Business;Bureau;JavaScript;300;2026-11-27;1;injoignable;Réussie;2;' + lines[2].split(';')[9] + ';https://github.com/Motherlode94/WarLike-Business');
-  assert.ok(lines[1].startsWith('WarLike-Bible-;Contenu;;0;2026-09-01;88;non testé;non vérifiée;0;100;')); assert.ok(lines[3].includes(';app native;Aucune CI;'));
+  assert.equal(lines[2], 'WarLike-Business;Bureau;JavaScript;300;2026-11-27;1;aucune réponse réseau;Réussie;2;' + lines[2].split(';')[9] + ';https://github.com/Motherlode94/WarLike-Business');
+  assert.ok(lines[1].startsWith('WarLike-Bible-;Contenu;;0;2026-09-01;88;aucun déploiement déclaré;non vérifiée;0;100;')); assert.ok(lines[3].includes(';aucun déploiement déclaré;Aucune exécution;'));
   const md = toMarkdown(filterRepos(repos, { sort: 'name' }), ctx, new Date(NOW));
-  for (const s of ['# Écosystème WarLike — 2026-11-28', '4 dépôts · 2 actifs cette semaine · sites en ligne 1/2 · 1 CI en échec · 2 PR ouverte(s)', '| Business | Bureau | hier | injoignable | Réussie | 2 |', '## PR ouvertes', '- Business #12 — Lot   précédent (brouillon) · il y a 8 j']) assert.ok(md.includes(s), s);
+  for (const s of ['# Écosystème WarLike — 2026-11-28', '4 dépôts publics · 2 actifs cette semaine · 1/2 réponses réseau · 0 non testé(s) · 2 dépôt(s) sans déploiement déclaré · 1 CI en échec · 1 réussie(s) · 1 non vérifiée(s) · 2 PR ouverte(s)', '| Business | Bureau | hier | aucune réponse réseau | Réussie | 2 |', '## PR ouvertes', '- Business #12 — Lot   précédent (brouillon) · il y a 8 j']) assert.ok(md.includes(s), s);
   assert.equal(toMarkdown([], {}, new Date(NOW)).includes('## PR ouvertes'), false);
 });
