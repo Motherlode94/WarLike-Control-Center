@@ -15,3 +15,7 @@ code{font-size:.9em}
 .eco-card.pinned{border-color:#f2c46b}
 .eco-behind summary{cursor:pointer;font-weight:700}.eco-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.eco-table th,.eco-table td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
 #eco-pulls li{overflow-wrap:anywhere}
+
+/* CC.01 — session WarLike Server */
+.session{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:.9rem;margin-top:.5rem}
+.session button{cursor:pointer}

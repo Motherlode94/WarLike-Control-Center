@@ -1,7 +1,7 @@
-# Control Center : le code vient de ce site. La page lit l'API publique de GitHub et teste la disponibilité des sites WarLike,
-# d'où connect-src https: (la liste des sites vient de GitHub et n'est pas connue d'avance).
+# Control Center : le code vient de ce site. connect-src est limité à l'API publique de GitHub, à WarLike Server
+# (session Control en mémoire) et aux sites *.pages.dev testés pour la disponibilité.
 # 'unsafe-inline' ne concerne que les styles.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.github.com https://warlike-server.pages.dev https://*.pages.dev; object-src 'none'; base-uri 'self'; form-action 'self'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer

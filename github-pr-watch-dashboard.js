@@ -1,4 +1,5 @@
 // WarLike PR Watch - read-only dashboard, no browser-side GitHub token.
+import {client} from './control-session.js';
 const el=id=>document.getElementById(id);
 const state={snapshots:[],source:'Aucune donnée'};
 const validLink=url=>{try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='github.com'&&/^\/[^/]+\/[^/]+\/pull\/\d+$/.test(u.pathname)?u.href:null}catch{return null}};
@@ -61,10 +62,10 @@ el('pr-file').addEventListener('change',async event=>{
 });
 el('pr-refresh').addEventListener('click',async()=>{
  try{
-  const res=await fetch('/api/control/github/prs',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
-  if(!res.ok)throw Error('API privée indisponible : HTTP '+res.status);
-  add(await res.json(),'WarLike Server');el('pr-message').textContent='Données récupérées.';
- }catch(error){el('pr-message').textContent=error.message+'. Importez le rapport JSON depuis GitHub Actions.'}
+  // WarLike Server origin with the in-memory Control bearer; never a same-origin cookie.
+  if(!client.connected)throw Error('Connexion WarLike Server requise');
+  add(await client.request('/github/prs'),'WarLike Server');el('pr-message').textContent='Données récupérées.';
+ }catch(error){el('pr-message').textContent=(error.status===404?'Route GitHub non encore disponible sur WarLike Server (lot CC.03)':error.message)+'. Importez le rapport JSON depuis GitHub Actions.'}
 });
 for(const id of ['pr-search','pr-repo','pr-priority'])el(id).addEventListener(id==='pr-search'?'input':'change',draw);
 draw();

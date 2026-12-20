@@ -22,6 +22,14 @@ Tableau de bord réel, sans jeton ni serveur :
 
 La logique (`ecosystem.mjs`) est testée avec `node --test tests/*.test.mjs`.
 
+## Session WarLike Server (CC.01)
+
+- Bouton « Se connecter via WarLike Server » : association PKCE (`control-auth.mjs`), jeton Control **en mémoire uniquement**, envoyé sans cookie (`credentials: 'omit'`). Seuls le verifier et le state temporaires passent par `sessionStorage`.
+- Expiration (8 h), révocation par Server (401) et déconnexion (`/api/control/revoke`) effacent la session. Rechargement = nouvelle connexion.
+- Le suivi des PR appelle WarLike Server (`/api/control/github/prs`, lot CC.03) avec ce jeton ; tant que la route n'existe pas, la page le dit et propose l'import du rapport JSON.
+- `connect-src` limité à `api.github.com`, `warlike-server.pages.dev` et `*.pages.dev`.
+- Rôle, projets et permissions sont décidés par Server ; la console ne fait qu'afficher.
+
 ## Ce qui est livré
 
 - Interface initiale accessible, responsive, thèmes sombre/clair, navigation et filtrage de services dans `index.html`.
@@ -74,7 +82,7 @@ Projet lié : [WarLike Server](https://github.com/Motherlode94/WarLike-Server) e
 
 ## Version et politique de sécurité
 
-Version 0.1.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub et tester les sites en HTTPS. `npm test` lance aussi `tests/policy.test.mjs`.
+Version 0.2.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub, WarLike Server et tester les sites `*.pages.dev`. `npm test` lance aussi `tests/policy.test.mjs`.
 
 ## Veille des PR (workflow quotidien)
 
