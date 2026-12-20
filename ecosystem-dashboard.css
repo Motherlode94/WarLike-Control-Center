@@ -19,3 +19,5 @@ code{font-size:.9em}
 /* CC.01 — session WarLike Server */
 .session{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:.9rem;margin-top:.5rem}
 .session button{cursor:pointer}
+.pill[data-state="operational"]{background:#1f6f4a;color:#fff}.pill[data-state="degraded"]{background:#8a6a12;color:#fff}
+.pill[data-state="unavailable"],.pill[data-state="revoked"]{background:#8b2b2b;color:#fff}

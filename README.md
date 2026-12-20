@@ -30,6 +30,10 @@ La logique (`ecosystem.mjs`) est testée avec `node --test tests/*.test.mjs`.
 - `connect-src` limité à `api.github.com`, `warlike-server.pages.dev` et `*.pages.dev`.
 - Rôle, projets et permissions sont décidés par Server ; la console ne fait qu'afficher.
 
+## États des connecteurs (CC.02)
+
+Avec une session Server, l'onglet Connecteurs affiche l'état fourni par WarLike Server pour GitHub, Linear, Slack, Cloudflare, OpenAI, Anthropic et Meshy : non configuré, non vérifié, opérationnel (vérification réelle de moins d'une heure, avec sa date), dégradé, indisponible, révoqué. Sans session, ou pour tout état inconnu, la carte reste « Non vérifié ». Le bouton « Vérifier la connexion » n'apparaît que si Server accorde `connectors.verify`. Aucun secret ne transite par la page.
+
 ## Ce qui est livré
 
 - Interface initiale accessible, responsive, thèmes sombre/clair, navigation et filtrage de services dans `index.html`.
@@ -82,7 +86,7 @@ Projet lié : [WarLike Server](https://github.com/Motherlode94/WarLike-Server) e
 
 ## Version et politique de sécurité
 
-Version 0.2.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub, WarLike Server et tester les sites `*.pages.dev`. `npm test` lance aussi `tests/policy.test.mjs`.
+Version 0.3.0 (`package.json`). Le site est servi avec la politique de `_headers` : scripts de ce site uniquement ; la page peut joindre l'API publique de GitHub, WarLike Server et tester les sites `*.pages.dev`. `npm test` lance aussi `tests/policy.test.mjs`.
 
 ## Veille des PR (workflow quotidien)
 
